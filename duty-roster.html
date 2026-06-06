@@ -112,7 +112,7 @@
   <div class="caption">
     <b>值班表.xlsx</b> 的互動式 HTML 複製：上方可<b>選擇年份 (2026–2031) 與月份</b>，整張班表會依 21 天輪值週期自動重算。<br>
     班別：07-19／19-07 為 12 小時班，07-15／15-23／23-07 為 8 小時班，&ldquo;-&rdquo; 為休假。紅字為國定假日（依年份計算農曆連假）。<br>
-    下方<b>排休時段選擇</b>可挑選排休日與時段，該日班別會被覆寫（橘底標示）。註：原檔的「剩餘時數」扣減子表在來源公式中型別不一致、實際無作用，故此處「剩餘」維持基準值。
+    下方<b>排休時段選擇</b>可挑選排休日與時段，該日班別會被覆寫（橘底標示），「剩餘」會即時扣除已排休時數（排休時數 = 基準班別時數 − 覆寫後班別時數）。
   </div>
 </div>
 
@@ -162,7 +162,9 @@ function holidaySet(year){
   const set=new Set([
     toSerial(year,1,1), toSerial(year,2,28),
     toSerial(year,4,4), toSerial(year,4,5),
-    toSerial(year,5,1), toSerial(year,10,10)
+    toSerial(year,5,1), toSerial(year,9,28),
+    toSerial(year,10,10), toSerial(year,10,25),
+    toSerial(year,12,25)
   ]);
   (LUNAR[year]||[]).forEach(s=>set.add(s));
   return set;
@@ -194,10 +196,15 @@ function render(){
   const mon1=(dow0===0)?7:dow0;
   const start=first-mon1;
 
-  // 排休覆寫表： day-of-month -> 覆寫班別
+  // 排休覆寫表： day-of-month -> 覆寫班別；同時累計已排休時數
   const overrides={};
+  let restedHours=0;
   picks.forEach(p=>{
-    if(p.day!=="NONE" && p.period!=="-") overrides[+p.day]=p.period;
+    if(p.day!=="NONE"){
+      const base=shiftFor(toSerial(year,month,+p.day));
+      overrides[+p.day]=p.period;
+      restedHours += (SHIFT_HOURS[base]||0) - (SHIFT_HOURS[p.period]||0); // 排休 = 基準班別 - 覆寫班別
+    }
   });
 
   // 標題列首格顯示月份（組成「X月值班表」）
@@ -216,7 +223,7 @@ function render(){
 
     if(inMonth){
       normalHours += SHIFT_HOURS[base]||0;                 // C11：基準輪值時數
-      if(p.dow>=1 && p.dow<=5) weekdayStdHours += 8;       // C13：平日 ×8
+      if(p.dow>=1 && p.dow<=5 && !isHol) weekdayStdHours += 8; // C13：平日 ×8（排除平日國定假日）
       if(isHol && shown!=="-") holWorkHours += 8;          // C15：假日工時
     }
     days.push({day:p.d,inMonth,shown,isHol,rested,off:shown==="-"});
@@ -225,7 +232,7 @@ function render(){
   const restHours=normalHours-weekdayStdHours-40;          // E11 = 排休時數
   document.getElementById("restHours").textContent=restHours;
   document.getElementById("holHours").textContent=holWorkHours;
-  document.getElementById("remain").textContent=restHours; // E21（基準，未扣排休）
+  document.getElementById("remain").textContent=restHours-restedHours; // E21（基準扣除已排休）
 
   // 畫月曆（每週=日期列+班別列）
   const cal=document.getElementById("calendar");
