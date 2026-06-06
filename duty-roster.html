@@ -34,7 +34,7 @@
   .sel-val select{font-family:"Times New Roman",serif;font-size:16px;font-weight:bold;color:#1a4d8f;}
 
   .title-blank{border:2px solid var(--line);border-right:none;width:14.28%;font-family:"Times New Roman",serif;}
-  .title{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;font-size:17px;letter-spacing:3px;border:2px solid var(--line);border-left:none;padding:7px 0;}
+  .title{color:var(--amber-fg);font-weight:bold;font-size:17px;letter-spacing:3px;border:2px solid var(--line);border-left:none;padding:7px 0;text-align: left}
 
   .dow td{border:2px solid var(--line);font-weight:bold;padding:5px 0;width:14.28%;}
   .dow .sun{color:var(--hol);}
@@ -46,10 +46,10 @@
   .cal .wk-bot td{border-bottom:2px solid var(--line);}
   .date{font-family:"Times New Roman",serif;font-size:16px;padding-top:5px;height:26px;}
   .shift{font-family:"Times New Roman",serif;font-size:15px;padding-bottom:6px;height:24px;color:#222;}
-  .out .date,.out .shift{color:var(--out);}
-  .hol .date{color:var(--hol);font-weight:bold;}
-  .off .shift{background:var(--off);color:#9a9a9a;}
-  .rest .shift{background:#fde9b0;color:#9C5700;font-weight:bold;}
+  .out.date,.out.shift{color:var(--out);}
+  .hol.date{color:var(--hol);font-weight:bold;}
+  .off.date,.off.shift{background:#FFEB9C;}
+  .rest.shift{background:#fde9b0;color:#9C5700;font-weight:bold;}
 
   .foot td{padding:7px 4px;}
   .foot .lab{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;border:2px solid var(--line);}
@@ -81,7 +81,7 @@
 
   <table style="margin-top:14px">
     <tr>
-      <td class="title-blank" id="firstday"></td>
+      <td class="title-blank" id="titleMonth"></td>
       <td class="title" colspan="6">月值班表</td>
     </tr>
   </table>
@@ -140,10 +140,6 @@ const REST_OPTIONS = {
 /* ---------- 年度國定假日表（serial 序號，取自 xlsx 運算區） ---------- */
 /* 每列：除夕,初一,初二,初三, 端午, 中秋 */
 const LUNAR = {
-  2022:[44592,44593,44594,44595,44715,44814],
-  2023:[44947,44948,44949,44950,45099,45198],
-  2024:[45331,45332,45333,45334,45453,45552],
-  2025:[45685,45686,45687,45688,45808,45936],
   2026:[46069,46070,46071,46072,46192,46290],
   2027:[46423,46424,46425,46426,46547,46645],
   2028:[46777,46778,46779,46780,46901,47029],
@@ -178,9 +174,11 @@ const picks = Array.from({length:7}, ()=>({day:"NONE", period:"-"}));
 /* ---------- 初始化下拉選單 ---------- */
 const yearSel=document.getElementById("year");
 const monthSel=document.getElementById("month");
-for(let y=2022;y<=2031;y++){ yearSel.add(new Option(y,y)); }
+for(let y=2026;y<=2031;y++){ yearSel.add(new Option(y,y)); }
 for(let m=1;m<=12;m++){ monthSel.add(new Option(m,m)); }
-yearSel.value="2023"; monthSel.value="4";
+const now=new Date();
+yearSel.value=String(Math.min(2031,Math.max(2026,now.getFullYear())));
+monthSel.value=String(now.getMonth()+1);
 yearSel.onchange=()=>{ resetPicks(); render(); };
 monthSel.onchange=()=>{ resetPicks(); render(); };
 function resetPicks(){ picks.forEach(p=>{p.day="NONE";p.period="-";}); }
@@ -202,8 +200,8 @@ function render(){
     if(p.day!=="NONE" && p.period!=="-") overrides[+p.day]=p.period;
   });
 
-  // 標題列首格顯示 1 號（原檔 numFmt 'd'）
-  document.getElementById("firstday").textContent="1";
+  // 標題列首格顯示月份（組成「X月值班表」）
+  document.getElementById("titleMonth").textContent=String(month);
 
   // 42 天
   const days=[];
