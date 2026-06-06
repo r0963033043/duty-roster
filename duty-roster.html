@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>值班表</title>
+<style>
+  :root{
+    --amber-bg:#FFEB9C; --amber-fg:#9C5700;
+    --note-bg:#FFFFCC;  --ink:#1a1a1a;
+    --line:#000; --thin:#b2b2b2;
+    --out:#c9c9c9; --off:#eeeeee; --hol:#FF0000;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;padding:32px 16px;background:#d9d9d9;
+    font-family:"DFKai-SB","標楷體","Microsoft JhengHei","Noto Serif TC",serif;
+    color:var(--ink);display:flex;justify-content:center;
+  }
+  .sheet{background:#fff;width:560px;max-width:100%;padding:24px;box-shadow:0 6px 28px rgba(0,0,0,.25);}
+  table{border-collapse:collapse;width:100%;}
+  td{text-align:center;vertical-align:middle;font-size:15px;}
+
+  /* dropdowns made to look like Excel cells */
+  select{
+    font-family:inherit;font-size:15px;text-align:center;text-align-last:center;
+    border:none;background:transparent;color:inherit;cursor:pointer;
+    width:100%;padding:2px 0;-webkit-appearance:none;appearance:none;
+  }
+  select:focus{outline:2px solid #4a90d9;outline-offset:-2px;}
+
+  .sel-label{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;border:2px solid var(--line);padding:4px;width:25%;}
+  .sel-val{border:2px solid var(--line);padding:2px 4px;width:25%;font-family:"Times New Roman",serif;font-size:16px;}
+  .sel-val select{font-family:"Times New Roman",serif;font-size:16px;font-weight:bold;color:#1a4d8f;}
+
+  .title-blank{border:2px solid var(--line);border-right:none;width:14.28%;font-family:"Times New Roman",serif;}
+  .title{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;font-size:17px;letter-spacing:3px;border:2px solid var(--line);border-left:none;padding:7px 0;}
+
+  .dow td{border:2px solid var(--line);font-weight:bold;padding:5px 0;width:14.28%;}
+  .dow .sun{color:var(--hol);}
+
+  .cal td{border:1px solid var(--thin);}
+  .cal .wk-l{border-left:2px solid var(--line);}
+  .cal .wk-r{border-right:2px solid var(--line);}
+  .cal .wk-top td{border-top:2px solid var(--line);}
+  .cal .wk-bot td{border-bottom:2px solid var(--line);}
+  .date{font-family:"Times New Roman",serif;font-size:16px;padding-top:5px;height:26px;}
+  .shift{font-family:"Times New Roman",serif;font-size:15px;padding-bottom:6px;height:24px;color:#222;}
+  .out .date,.out .shift{color:var(--out);}
+  .hol .date{color:var(--hol);font-weight:bold;}
+  .off .shift{background:var(--off);color:#9a9a9a;}
+  .rest .shift{background:#fde9b0;color:#9C5700;font-weight:bold;}
+
+  .foot td{padding:7px 4px;}
+  .foot .lab{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;border:2px solid var(--line);}
+  .foot .val{border:2px solid var(--line);font-family:"Times New Roman",serif;font-size:16px;}
+
+  .rest-head td{padding:7px 4px;}
+  .rest-head .bar,.rest-head .lab{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;border:2px solid var(--line);}
+  .rest-head .val{border:2px solid var(--line);font-family:"Times New Roman",serif;font-size:16px;}
+  .pick td{border:1px solid var(--thin);border-left:2px solid var(--line);background:var(--note-bg);padding:3px 0;font-size:13px;color:#555;}
+  .pick td:last-child{border-right:2px solid var(--line);}
+  .pick.top td{border-top:2px solid var(--line);}
+  .pick.bot td{border-bottom:2px solid var(--line);}
+  .pick select{font-size:13px;color:#555;}
+
+  .caption{margin:18px 2px 0;font-size:12px;color:#777;line-height:1.6;font-family:"Microsoft JhengHei",sans-serif;}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <table>
+    <tr>
+      <td class="sel-label">選擇年份</td>
+      <td class="sel-val"><select id="year"></select></td>
+      <td style="width:14.28%"></td>
+      <td class="sel-label">選擇月份</td>
+      <td class="sel-val"><select id="month"></select></td>
+    </tr>
+  </table>
+
+  <table style="margin-top:14px">
+    <tr>
+      <td class="title-blank" id="firstday"></td>
+      <td class="title" colspan="6">月值班表</td>
+    </tr>
+  </table>
+
+  <table style="margin-top:14px">
+    <tr class="dow"><td class="sun">日</td><td>一</td><td>二</td><td>三</td><td>四</td><td>五</td><td>六</td></tr>
+  </table>
+
+  <table class="cal" style="margin-top:10px" id="calendar"></table>
+
+  <table class="foot" style="margin-top:14px">
+    <tr>
+      <td class="lab" style="width:25%">排休時數</td><td class="val" style="width:25%" id="restHours">—</td>
+      <td style="width:14.28%"></td>
+      <td class="lab" style="width:25%">假日工時</td><td class="val" style="width:25%" id="holHours">—</td>
+    </tr>
+  </table>
+
+  <table class="rest-head" style="margin-top:22px">
+    <tr>
+      <td class="bar" colspan="5" style="text-align:left;padding-left:8px">排休時段選擇</td>
+      <td class="lab">剩餘</td>
+      <td class="val" id="remain">—</td>
+    </tr>
+  </table>
+  <table style="margin-top:0" id="rest"></table>
+
+  <div class="caption">
+    <b>值班表.xlsx</b> 的互動式 HTML 複製：上方可<b>選擇年份 (2026–2031) 與月份</b>，整張班表會依 21 天輪值週期自動重算。<br>
+    班別：07-19／19-07 為 12 小時班，07-15／15-23／23-07 為 8 小時班，&ldquo;-&rdquo; 為休假。紅字為國定假日（依年份計算農曆連假）。<br>
+    下方<b>排休時段選擇</b>可挑選排休日與時段，該日班別會被覆寫（橘底標示）。註：原檔的「剩餘時數」扣減子表在來源公式中型別不一致、實際無作用，故此處「剩餘」維持基準值。
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 21 天輪值週期： serial % 21 -> 班別 ---------- */
+const SHIFT_BY_MOD = [
+  "19-07","-","07-15","07-15","07-15","07-19","07-19","-","19-07","23-07",
+  "23-07","23-07","19-07","-","07-19","07-19","15-23","15-23","15-23","-","19-07"
+];
+const SHIFT_HOURS = {"-":0,"07-15":8,"07-19":12,"19-07":12,"23-07":8,"15-23":8,
+  "11-15":4,"07-11":4,"19-23":4,"15-19":4,"03-07":4,"23-03":4,"11-19":8,"19-03":8};
+
+/* 排休時段選項（依當日基準班別決定可選時段） */
+const REST_OPTIONS = {
+  "07-15":["-","11-15","07-11"],
+  "15-23":["-","19-23","15-19"],
+  "23-07":["-","03-07","23-03"],
+  "07-19":["-","11-19","07-15","15-19","07-11"],
+  "19-07":["-","23-07","19-03","03-07","19-23"],
+  "-":["-"]
+};
+
+/* ---------- 年度國定假日表（serial 序號，取自 xlsx 運算區） ---------- */
+/* 每列：除夕,初一,初二,初三, 端午, 中秋 */
+const LUNAR = {
+  2022:[44592,44593,44594,44595,44715,44814],
+  2023:[44947,44948,44949,44950,45099,45198],
+  2024:[45331,45332,45333,45334,45453,45552],
+  2025:[45685,45686,45687,45688,45808,45936],
+  2026:[46069,46070,46071,46072,46192,46290],
+  2027:[46423,46424,46425,46426,46547,46645],
+  2028:[46777,46778,46779,46780,46901,47029],
+  2029:[47161,47162,47163,47164,47285,47383],
+  2030:[47516,47517,47518,47519,47639,47738],
+  2031:[47870,47871,47872,47873,48023,48122]
+};
+
+/* ---------- serial <-> 日期 (Excel 1900 系統) ---------- */
+const EPOCH = Date.UTC(1899,11,30);
+function toSerial(y,m,d){ return Math.round((Date.UTC(y,m-1,d)-EPOCH)/86400000); }
+function fromSerial(s){
+  const dt=new Date(EPOCH+s*86400000);
+  return {y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate(),dow:dt.getUTCDay()};
+}
+function shiftFor(s){ return SHIFT_BY_MOD[((s%21)+21)%21]; }
+function daysInMonth(y,m){ return new Date(Date.UTC(y,m,0)).getUTCDate(); }
+
+function holidaySet(year){
+  const set=new Set([
+    toSerial(year,1,1), toSerial(year,2,28),
+    toSerial(year,4,4), toSerial(year,4,5),
+    toSerial(year,5,1), toSerial(year,10,10)
+  ]);
+  (LUNAR[year]||[]).forEach(s=>set.add(s));
+  return set;
+}
+
+/* ---------- 排休選擇狀態（最多 7 個排休日，對應原檔 7 欄位） ---------- */
+const picks = Array.from({length:7}, ()=>({day:"NONE", period:"-"}));
+
+/* ---------- 初始化下拉選單 ---------- */
+const yearSel=document.getElementById("year");
+const monthSel=document.getElementById("month");
+for(let y=2022;y<=2031;y++){ yearSel.add(new Option(y,y)); }
+for(let m=1;m<=12;m++){ monthSel.add(new Option(m,m)); }
+yearSel.value="2023"; monthSel.value="4";
+yearSel.onchange=()=>{ resetPicks(); render(); };
+monthSel.onchange=()=>{ resetPicks(); render(); };
+function resetPicks(){ picks.forEach(p=>{p.day="NONE";p.period="-";}); }
+
+/* ---------- 主繪製 ---------- */
+function render(){
+  const year=+yearSel.value, month=+monthSel.value;
+  const hset=holidaySet(year);
+
+  // 月曆起點：當月1號 - 週一制星期 (Mon=1..Sun=7)
+  const first=toSerial(year,month,1);
+  const dow0=new Date(EPOCH+first*86400000).getUTCDay(); // 0=Sun
+  const mon1=(dow0===0)?7:dow0;
+  const start=first-mon1;
+
+  // 排休覆寫表： day-of-month -> 覆寫班別
+  const overrides={};
+  picks.forEach(p=>{
+    if(p.day!=="NONE" && p.period!=="-") overrides[+p.day]=p.period;
+  });
+
+  // 標題列首格顯示 1 號（原檔 numFmt 'd'）
+  document.getElementById("firstday").textContent="1";
+
+  // 42 天
+  const days=[];
+  let normalHours=0, weekdayStdHours=0, holWorkHours=0;
+  for(let i=0;i<42;i++){
+    const s=start+i, p=fromSerial(s);
+    const inMonth=(p.m===month && p.y===year);
+    const base=shiftFor(s);
+    let shown=base, rested=false;
+    if(inMonth && overrides[p.d]!==undefined){ shown=overrides[p.d]; rested=true; }
+    const isHol=hset.has(s);
+
+    if(inMonth){
+      normalHours += SHIFT_HOURS[base]||0;                 // C11：基準輪值時數
+      if(p.dow>=1 && p.dow<=5) weekdayStdHours += 8;       // C13：平日 ×8
+      if(isHol && shown!=="-") holWorkHours += 8;          // C15：假日工時
+    }
+    days.push({day:p.d,inMonth,shown,isHol,rested,off:shown==="-"});
+  }
+
+  const restHours=normalHours-weekdayStdHours-40;          // E11 = 排休時數
+  document.getElementById("restHours").textContent=restHours;
+  document.getElementById("holHours").textContent=holWorkHours;
+  document.getElementById("remain").textContent=restHours; // E21（基準，未扣排休）
+
+  // 畫月曆（每週=日期列+班別列）
+  const cal=document.getElementById("calendar");
+  cal.innerHTML="";
+  for(let w=0;w<6;w++){
+    const dRow=document.createElement("tr"); dRow.className="wk-top";
+    const sRow=document.createElement("tr"); sRow.className="wk-bot";
+    for(let c=0;c<7;c++){
+      const cell=days[w*7+c];
+      const cls=[!cell.inMonth?"out":"", cell.isHol&&cell.inMonth?"hol":"",
+                 cell.off?"off":"", cell.rested?"rest":""].filter(Boolean).join(" ");
+      const edge=(c===0?"wk-l ":"")+(c===6?"wk-r ":"");
+      const dc=document.createElement("td"); dc.className=("date "+cls+" "+edge).trim(); dc.textContent=cell.day;
+      const sc=document.createElement("td"); sc.className=("shift "+cls+" "+edge).trim(); sc.textContent=cell.shown;
+      dRow.appendChild(dc); sRow.appendChild(sc);
+    }
+    cal.appendChild(dRow); cal.appendChild(sRow);
+  }
+
+  renderPicker(year,month);
+}
+
+/* ---------- 排休時段選擇（7 欄：選日 + 選時段） ---------- */
+function renderPicker(year,month){
+  const rest=document.getElementById("rest");
+  rest.innerHTML="";
+  const dim=daysInMonth(year,month);
+
+  const dayRow=document.createElement("tr"); dayRow.className="pick top";
+  const perRow=document.createElement("tr"); perRow.className="pick bot";
+
+  picks.forEach((p,i)=>{
+    // 選日
+    const dtd=document.createElement("td"); dtd.style.width="14.28%";
+    const dsel=document.createElement("select");
+    dsel.add(new Option("NONE","NONE"));
+    for(let d=1;d<=dim;d++) dsel.add(new Option(d,d));
+    dsel.value=p.day;
+    dsel.onchange=()=>{ p.day=dsel.value; p.period="-"; render(); };
+    dtd.appendChild(dsel); dayRow.appendChild(dtd);
+
+    // 選時段（依該日基準班別）
+    const ptd=document.createElement("td"); ptd.style.width="14.28%";
+    const psel=document.createElement("select");
+    let opts=["-"];
+    if(p.day!=="NONE"){
+      const base=shiftFor(toSerial(year,month,+p.day));
+      opts=REST_OPTIONS[base]||["-"];
+    }
+    opts.forEach(o=>psel.add(new Option(o,o)));
+    psel.value=opts.includes(p.period)?p.period:"-";
+    psel.disabled=(p.day==="NONE");
+    psel.onchange=()=>{ p.period=psel.value; render(); };
+    ptd.appendChild(psel); perRow.appendChild(ptd);
+  });
+
+  rest.appendChild(dayRow); rest.appendChild(perRow);
+}
+
+render();
+</script>
+</body>
+</html>
