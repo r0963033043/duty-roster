@@ -50,6 +50,9 @@
   .hol.date{color:var(--hol);font-weight:bold;}
   .off.date,.off.shift{background:#FFEB9C;}
   .rest.shift{background:#fde9b0;color:#9C5700;font-weight:bold;}
+  .today.date,.today.shift{background:#cfe6ff;}
+  .today.date{box-shadow:inset 0 2px 0 #1a4d8f;}
+  .today.shift{box-shadow:inset 0 -2px 0 #1a4d8f;}
 
   .foot td{padding:7px 4px;}
   .foot .lab{background:var(--amber-bg);color:var(--amber-fg);font-weight:bold;border:2px solid var(--line);}
@@ -189,6 +192,8 @@ function resetPicks(){ picks.forEach(p=>{p.day="NONE";p.period="-";}); }
 function render(){
   const year=+yearSel.value, month=+monthSel.value;
   const hset=holidaySet(year);
+  const tnow=new Date();
+  const todaySerial=toSerial(tnow.getFullYear(),tnow.getMonth()+1,tnow.getDate());
 
   // 月曆起點：當月1號 - 週一制星期 (Mon=1..Sun=7)
   const first=toSerial(year,month,1);
@@ -218,7 +223,7 @@ function render(){
     const inMonth=(p.m===month && p.y===year);
     const base=shiftFor(s);
     let shown=base, rested=false;
-    if(inMonth && overrides[p.d]!==undefined){ shown=overrides[p.d]; rested=true; }
+    if(inMonth && overrides[p.d]!==undefined){ shown=overrides[p.d]; rested=(shown==="-"); }
     const isHol=hset.has(s);
 
     if(inMonth){
@@ -226,7 +231,7 @@ function render(){
       if(p.dow>=1 && p.dow<=5 && !isHol) weekdayStdHours += 8; // C13：平日 ×8（排除平日國定假日）
       if(isHol && shown!=="-") holWorkHours += 8;          // C15：假日工時
     }
-    days.push({day:p.d,inMonth,shown,isHol,rested,off:shown==="-"});
+    days.push({day:p.d,inMonth,shown,isHol,rested,off:shown==="-",today:inMonth&&s===todaySerial});
   }
 
   const restHours=normalHours-weekdayStdHours-40;          // E11 = 排休時數
@@ -243,7 +248,7 @@ function render(){
     for(let c=0;c<7;c++){
       const cell=days[w*7+c];
       const cls=[!cell.inMonth?"out":"", cell.isHol&&cell.inMonth?"hol":"",
-                 cell.off?"off":"", cell.rested?"rest":""].filter(Boolean).join(" ");
+                 cell.off?"off":"", cell.rested?"rest":"", cell.today?"today":""].filter(Boolean).join(" ");
       const edge=(c===0?"wk-l ":"")+(c===6?"wk-r ":"");
       const dc=document.createElement("td"); dc.className=("date "+cls+" "+edge).trim(); dc.textContent=cell.day;
       const sc=document.createElement("td"); sc.className=("shift "+cls+" "+edge).trim(); sc.textContent=cell.shown;
